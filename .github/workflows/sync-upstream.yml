@@ -1,0 +1,36 @@
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "30 4 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-slim
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream default branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          upstream_url="https://akkoma.dev/AkkomaGang/akkoma.git"
+          git remote add upstream "$upstream_url"
+          upstream_branch="$(git ls-remote --symref upstream HEAD | awk '$1 == "ref:" && $3 == "HEAD" { sub("refs/heads/", "", $2); print $2; exit }')"
+          if [[ -z "$upstream_branch" ]]; then
+            echo "Could not determine the upstream default branch" >&2
+            exit 1
+          fi
+
+          git fetch --no-tags upstream "$upstream_branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit --allow-unrelated-histories FETCH_HEAD
+          git push origin "HEAD:${GITHUB_REF_NAME}"
