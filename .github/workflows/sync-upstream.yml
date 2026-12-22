@@ -65,3 +65,80 @@ jobs:
 
           sync_branch develop
           sync_branch stable
+
+      - name: Sync upstream tags and releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upstream_url="https://akkoma.dev/AkkomaGang/akkoma.git"
+          git fetch --no-tags upstream '+refs/tags/*:refs/tags/*'
+          git push origin '+refs/tags/*:refs/tags/*'
+
+          releases_file="$RUNNER_TEMP/akkoma-releases.json"
+          page_file="$RUNNER_TEMP/akkoma-releases-page.json"
+          printf '[]\n' > "$releases_file"
+          page=1
+          while true; do
+            curl --fail --silent --show-error --location \
+              --retry 3 --retry-all-errors --retry-delay 5 \
+              "https://akkoma.dev/api/v1/repos/AkkomaGang/akkoma/releases?limit=50&page=${page}" \
+              --output "$page_file"
+            jq -e 'type == "array"' "$page_file" >/dev/null
+            page_count="$(jq 'length' "$page_file")"
+            jq -s '.[0] + .[1]' "$releases_file" "$page_file" > "$releases_file.tmp"
+            mv "$releases_file.tmp" "$releases_file"
+            if ((page_count < 50)); then
+              break
+            fi
+            ((page += 1))
+          done
+
+          while IFS= read -r release; do
+            tag="$(jq -r '.tag_name // empty' <<< "$release")"
+            if [[ -z "$tag" ]]; then
+              echo "Upstream release has no tag_name" >&2
+              exit 1
+            fi
+            if ! git show-ref --verify --quiet "refs/tags/$tag"; then
+              echo "Release '$tag' has no corresponding upstream tag" >&2
+              exit 1
+            fi
+
+            title="$(jq -r '.name // .tag_name' <<< "$release")"
+            body="$(jq -r '.body // ""' <<< "$release")"
+            prerelease="$(jq -c '.prerelease // false' <<< "$release")"
+            payload="$RUNNER_TEMP/release-payload.json"
+            jq -n \
+              --arg tag_name "$tag" \
+              --arg name "$title" \
+              --arg body "$body" \
+              --argjson prerelease "$prerelease" \
+              '{tag_name:$tag_name,name:$name,body:$body,draft:false,prerelease:$prerelease}' \
+              > "$payload"
+
+            release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.id' 2>/dev/null || true)"
+            if [[ -n "$release_id" ]]; then
+              gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" --input "$payload" >/dev/null
+            else
+              gh api --method POST "repos/$GITHUB_REPOSITORY/releases" --input "$payload" >/dev/null
+            fi
+
+            assets_dir="$RUNNER_TEMP/release-assets"
+            mkdir -p "$assets_dir"
+            while IFS= read -r asset; do
+              asset_name="$(jq -r '.name // empty' <<< "$asset")"
+              asset_url="$(jq -r '.browser_download_url // empty' <<< "$asset")"
+              if [[ -z "$asset_name" || -z "$asset_url" ]]; then
+                echo "Release '$tag' contains an asset with missing name or download URL" >&2
+                exit 1
+              fi
+              asset_path="$assets_dir/$(basename "$asset_name")"
+              curl --fail --silent --show-error --location \
+                --retry 3 --retry-all-errors --retry-delay 5 \
+                "$asset_url" --output "$asset_path"
+              gh release upload "$tag" "$asset_path" --clobber --repo "$GITHUB_REPOSITORY"
+              rm -f "$asset_path"
+            done < <(jq -c '.assets[]?' <<< "$release")
+          done < <(jq -c '.[] | select(.draft != true)' "$releases_file")
