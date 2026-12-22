@@ -5,6 +5,7 @@
 defmodule Mix.Tasks.Pleroma.Ecto.Migrate do
   use Mix.Task
   import Mix.Pleroma
+  require Logger
 
   @shortdoc "Wrapper on `ecto.migrate` task."
 

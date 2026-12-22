@@ -3,6 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 defmodule Pleroma.Web.Plugs.FrontendStatic do
+  require Pleroma.Constants
+
   @frontend_cookie_name "preferred_frontend"
 
   @moduledoc """

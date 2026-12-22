@@ -7,6 +7,8 @@ defmodule Pleroma.Docs.Translator.Compiler do
   @raw_config Pleroma.Config.Loader.read("config/description.exs")
   @raw_descriptions @raw_config[:pleroma][:config_description]
 
+  require Gettext.Macros
+
   defmacro __before_compile__(_env) do
     strings =
       __MODULE__.descriptions()

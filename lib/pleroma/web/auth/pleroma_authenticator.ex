@@ -7,8 +7,6 @@ defmodule Pleroma.Web.Auth.PleromaAuthenticator do
   alias Pleroma.Repo
   alias Pleroma.User
 
-  require Logger
-
   import Pleroma.Web.Auth.Helpers, only: [fetch_credentials: 1, fetch_user: 1]
 
   @behaviour Pleroma.Web.Auth.Authenticator
@@ -16,24 +14,12 @@ defmodule Pleroma.Web.Auth.PleromaAuthenticator do
   def get_user(%Plug.Conn{} = conn) do
     with {:ok, {name, password}} <- fetch_credentials(conn),
          {_, %User{} = user} <- {:user, fetch_user(name)},
-         {_, true, _, _} <-
-           {:checkpw, Pleroma.Password.checkpw(password, user.password_hash), user, password},
+         {_, true} <- {:checkpw, Pleroma.Password.checkpw(password, user.password_hash)},
          {:ok, user} <- Pleroma.Password.maybe_update_password(user, password) do
       {:ok, user}
     else
-      {:error, _reason} = error ->
-        error
-
-      {:checkpw, _, %{id: id, nickname: nickname}, password} ->
-        Logger.warning(
-          "Rejected login attempt with wrong password for #{nickname} (#{id}) " <>
-            "from #{inspect(conn.remote_ip)} using password with #{byte_size(password)} bytes!"
-        )
-
-        {:error, {:checkpw, false}}
-
-      error ->
-        {:error, error}
+      {:error, _reason} = error -> error
+      error -> {:error, error}
     end
   end
 

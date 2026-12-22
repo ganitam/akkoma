@@ -9,6 +9,8 @@ defmodule Pleroma.Helpers.MediaHelper do
 
   alias Pleroma.HTTP
 
+  require Logger
+
   def missing_dependencies do
     Enum.reduce([imagemagick: ["magick", "convert"], ffmpeg: ["ffmpeg"]], [], fn {sym,
                                                                                   executables},

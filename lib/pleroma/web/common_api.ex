@@ -20,6 +20,7 @@ defmodule Pleroma.Web.CommonAPI do
 
   import Pleroma.Web.CommonAPI.Utils
 
+  require Pleroma.Constants
   require Logger
 
   def block(blocker, blocked) do

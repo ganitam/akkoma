@@ -16,6 +16,7 @@ defmodule Pleroma.Web.WebFinger.Finger do
   alias Pleroma.Object.Fetcher
   alias Pleroma.Web.XML
 
+  require Jason
   require Logger
 
   @spec webfinger_from_xml(binary()) :: {:ok, map()} | nil

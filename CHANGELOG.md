@@ -4,21 +4,9 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
-## UNRELEASED
+## 2026.09 (3.21)
 
-### Fixed
-- fixed new installs (since 3.20.0) not generating and thus rendering in- and outboxes for internal actors.
-    This broke federation forsuch new isntalls with soeme strict implementations, notably newer Mastodon versions.
-- fixed Meilisearch search provider being completely borked
-
-
-## 2026.12 (3.20.2 + 3.20.3)
-
-### Fixed
-- OTP installs noow generate a unique erlang cookie on first install instead of using a static value.
-- fix some LDAP setups mistakenly accepting auth for an empty password
-
-## 2026.09 (3.20.1)
+### Added
 
 ### Fixed
 - fixed the `verified_at` key in field entries of Masto API account responses being absent rather than explicitly `null`, technically violating the API schema
@@ -744,6 +732,11 @@ Hotfix: Federation could break if a null value found its way into `should_federa
 - Non-finch HTTP adapters. `:tesla, :adapter` is now highly recommended to be set to the default.
 
 ## 2022.08 (3.1.0)
+
+### Removed
+- Non-finch HTTP adapters. `:tesla, :adapter` is now highly recommended to be set to the default.
+
+## 2022.08
 
 ### Added
 - extended runtime module support, see config cheatsheet

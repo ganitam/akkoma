@@ -5,6 +5,8 @@
 defmodule Pleroma.Web.Endpoint do
   use Phoenix.Endpoint, otp_app: :pleroma
 
+  require Pleroma.Constants
+
   alias Pleroma.Config
 
   socket("/live", Phoenix.LiveView.Socket)

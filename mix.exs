@@ -4,11 +4,11 @@ defmodule Pleroma.Mixfile do
   def project do
     [
       app: :pleroma,
-      version: version("3.20.3"),
+      version: version("3.20.1"),
       elixir: "~> 1.15",
-      elixirc_options: [no_warn_undefined: [:eldap]],
       elixirc_paths: elixirc_paths(Mix.env()),
       compilers: Mix.compilers(),
+      xref: [exclude: [:eldap]],
       start_permanent: Mix.env() == :prod,
       aliases: aliases(),
       deps: deps(),

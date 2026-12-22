@@ -1,6 +1,7 @@
 # Pleroma: A lightweight social networking server
 # Copyright © 2017-2021 Pleroma Authors <https://pleroma.social/>
 # SPDX-License-Identifier: AGPL-3.0-only
+
 defmodule Pleroma.Object.Fetcher do
   alias Pleroma.Activity
   alias Pleroma.HTTP
@@ -18,6 +19,7 @@ defmodule Pleroma.Object.Fetcher do
   alias Pleroma.Web.Federator
 
   require Logger
+  require Pleroma.Constants
 
   @moduledoc """
   This module deals with correctly fetching Acitivity Pub objects in a safe way.

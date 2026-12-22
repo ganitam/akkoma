@@ -55,21 +55,20 @@ defmodule Pleroma.UserTest do
     end
 
     test "returns relay user" do
-      ap_id = "#{Pleroma.Web.Endpoint.url()}/relay"
-      followers_uri = "#{ap_id}/followers"
-      inbox_id = ap_id <> "/inbox"
-      outbox_id = ap_id <> "/outbox"
+      uri = "#{Pleroma.Web.Endpoint.url()}/relay"
+      followers_uri = "#{uri}/followers"
 
       assert %User{
                nickname: "relay",
                invisible: true,
                local: true,
-               ap_id: ^ap_id,
-               follower_address: ^followers_uri,
-               inbox: ^inbox_id,
-               outbox: ^outbox_id
+               ap_id: ^uri,
+               follower_address: ^followers_uri
              } =
-               User.get_or_create_service_actor_by_ap_id(ap_id, "relay", follow_ids: true)
+               User.get_or_create_service_actor_by_ap_id(uri, "relay",
+                 followable: true,
+                 following: true
+               )
 
       assert capture_log(fn ->
                refute User.get_or_create_service_actor_by_ap_id("/relay", "relay")
@@ -77,23 +76,18 @@ defmodule Pleroma.UserTest do
     end
 
     test "returns invisible actor" do
-      ap_id = "#{Pleroma.Web.Endpoint.url()}/internal/fetch-test"
-      inbox_id = ap_id <> "/inbox"
-      outbox_id = ap_id <> "/outbox"
-
-      user = User.get_or_create_service_actor_by_ap_id(ap_id, "internal.fetch-test")
+      uri = "#{Pleroma.Web.Endpoint.url()}/internal/fetch-test"
+      user = User.get_or_create_service_actor_by_ap_id(uri, "internal.fetch-test")
 
       assert %User{
                nickname: "internal.fetch-test",
                invisible: true,
                local: true,
-               ap_id: ^ap_id,
-               follower_address: nil,
-               inbox: ^inbox_id,
-               outbox: ^outbox_id
+               ap_id: ^uri,
+               follower_address: nil
              } = user
 
-      user2 = User.get_or_create_service_actor_by_ap_id(ap_id, "internal.fetch-test")
+      user2 = User.get_or_create_service_actor_by_ap_id(uri, "internal.fetch-test")
       assert user.id == user2.id
     end
   end
