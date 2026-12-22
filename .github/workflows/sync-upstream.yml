@@ -17,20 +17,51 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Merge upstream default branch
+      - name: Sync upstream develop and stable
         shell: bash
         run: |
           set -euo pipefail
           upstream_url="https://akkoma.dev/AkkomaGang/akkoma.git"
           git remote add upstream "$upstream_url"
-          upstream_branch="$(git ls-remote --symref upstream HEAD | awk '$1 == "ref:" && $3 == "HEAD" { sub("refs/heads/", "", $2); print $2; exit }')"
-          if [[ -z "$upstream_branch" ]]; then
-            echo "Could not determine the upstream default branch" >&2
-            exit 1
-          fi
-
-          git fetch --no-tags upstream "$upstream_branch"
+          git fetch --no-tags upstream \
+            "+refs/heads/develop:refs/remotes/upstream/develop" \
+            "+refs/heads/stable:refs/remotes/upstream/stable"
+          git fetch --no-tags origin "+refs/heads/*:refs/remotes/origin/*"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git merge --no-edit --allow-unrelated-histories FETCH_HEAD
-          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+          sync_branch() {
+            local branch="$1"
+            local upstream_ref="refs/remotes/upstream/$branch"
+            local snapshot_dir="$RUNNER_TEMP/upstream-$branch"
+
+            if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+              git checkout -B "$branch" "refs/remotes/origin/$branch"
+            else
+              git checkout -b "$branch" HEAD
+            fi
+
+            if ! git merge-base --is-ancestor "$upstream_ref" HEAD; then
+              git merge --no-edit -s ours --allow-unrelated-histories "$upstream_ref" \
+                -m "Merge Akkoma upstream $branch history"
+            fi
+
+            git worktree add --detach "$snapshot_dir" "$upstream_ref"
+            rsync -a --delete \
+              --exclude='/.git' \
+              --exclude='/.github/workflows/' \
+              --exclude='/.github/dependabot.yml' \
+              --exclude='/.github/dependabot.yaml' \
+              "$snapshot_dir/" "$GITHUB_WORKSPACE/"
+            git worktree remove --force "$snapshot_dir"
+            git rm -f --ignore-unmatch .github/dependabot.yml .github/dependabot.yaml
+
+            git add --all
+            if ! git diff --cached --quiet; then
+              git commit -m "Sync Akkoma upstream $branch snapshot"
+            fi
+            git push origin "HEAD:$branch"
+          }
+
+          sync_branch develop
+          sync_branch stable
