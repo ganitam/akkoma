@@ -95,6 +95,13 @@ jobs:
             ((page += 1))
           done
 
+          latest_stable_tag="$(jq -r '[.[] | select(.draft != true and .prerelease != true)] | sort_by(.published_at // .created_at // "") | last | .tag_name // empty' "$releases_file")"
+          if [[ -z "$latest_stable_tag" ]]; then
+            echo "No published stable upstream release found" >&2
+            exit 1
+          fi
+          echo "Latest upstream stable release: $latest_stable_tag"
+
           declare -A github_releases=()
           while IFS=$'\t' read -r existing_tag existing_id; do
             [[ -z "$existing_tag" ]] || github_releases["$existing_tag"]="$existing_id"
@@ -115,13 +122,18 @@ jobs:
             title="$(jq -r '.name // .tag_name' <<< "$release")"
             body="$(jq -r '.body // ""' <<< "$release")"
             prerelease="$(jq -c '.prerelease // false' <<< "$release")"
+            make_latest=false
+            if [[ "$tag" == "$latest_stable_tag" ]]; then
+              make_latest=true
+            fi
             payload="$RUNNER_TEMP/release-payload.json"
             jq -n \
               --arg tag_name "$tag" \
               --arg name "$title" \
               --arg body "$body" \
               --argjson prerelease "$prerelease" \
-              '{tag_name:$tag_name,name:$name,body:$body,draft:false,prerelease:$prerelease}' \
+              --arg make_latest "$make_latest" \
+              '{tag_name:$tag_name,name:$name,body:$body,draft:false,prerelease:$prerelease,make_latest:$make_latest}' \
               > "$payload"
 
             if [[ -n "${github_releases[$tag]:-}" ]]; then
