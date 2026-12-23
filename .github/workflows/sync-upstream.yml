@@ -95,6 +95,12 @@ jobs:
             ((page += 1))
           done
 
+          declare -A github_releases=()
+          while IFS=$'\t' read -r existing_tag existing_id; do
+            [[ -z "$existing_tag" ]] || github_releases["$existing_tag"]="$existing_id"
+          done < <(gh api --paginate --jq '.[] | [.tag_name, (.id | tostring)] | @tsv' \
+            "repos/$GITHUB_REPOSITORY/releases?per_page=100")
+
           while IFS= read -r release; do
             tag="$(jq -r '.tag_name // empty' <<< "$release")"
             if [[ -z "$tag" ]]; then
@@ -118,11 +124,12 @@ jobs:
               '{tag_name:$tag_name,name:$name,body:$body,draft:false,prerelease:$prerelease}' \
               > "$payload"
 
-            release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.id' 2>/dev/null || true)"
-            if [[ -n "$release_id" ]]; then
+            if [[ -n "${github_releases[$tag]:-}" ]]; then
+              release_id="${github_releases[$tag]}"
               gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$release_id" --input "$payload" >/dev/null
             else
-              gh api --method POST "repos/$GITHUB_REPOSITORY/releases" --input "$payload" >/dev/null
+              release_id="$(gh api --method POST "repos/$GITHUB_REPOSITORY/releases" --input "$payload" --jq '.id')"
+              github_releases["$tag"]="$release_id"
             fi
 
             assets_dir="$RUNNER_TEMP/release-assets"
